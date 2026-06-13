@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chronos Precision Stopwatch</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons for premium UI look -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    /* Google Font Import */
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap');
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: linear-gradient(135deg, #F8FAFC 0%, #E0F2FE 50%, #DBEAFE 100%);
+      overflow-x: hidden;
+    }
+
+    .monospace-font {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Subtle Animated Gradient Background Decoration */
+    .bg-gradient-animate {
+      background: linear-gradient(135deg, #F8FAFC 0%, #E0F2FE 50%, #DBEAFE 100%);
+      background-size: 400% 400%;
+      animation: gradientBG 15s ease infinite;
+    }
+
+    @keyframes gradientBG {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Card container with clean solid white background and soft blue-tinted shadows */
+    .glass-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 10px 30px -5px rgba(37, 99, 235, 0.15);
+    }
+
+    /* Custom scrollbar for lap records */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #E2E8F0;
+      border-radius: 10px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #CBD5E1;
+    }
+
+    /* Button Hover & Tap Ripple Simulation styling */
+    .ripple-btn {
+      position: relative;
+      overflow: hidden;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .ripple-btn::after {
+      content: "";
+      background: rgba(255, 255, 255, 0.35);
+      display: block;
+      position: absolute;
+      border-radius: 50%;
+      padding-top: 240%;
+      padding-left: 240%;
+      margin-left: -120%;
+      margin-top: -120%;
+      opacity: 0;
+      transition: all 0.8s;
+    }
+    .ripple-btn:active::after {
+      padding-top: 0;
+      padding-left: 0;
+      margin-left: 0;
+      margin-top: 0;
+      opacity: 1;
+      transition: 0s;
+    }
+
+    /* Animation classes */
+    @keyframes slideInUp {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-slide-up {
+      animation: slideInUp 0.3s ease-out forwards;
+    }
+
+    /* Pulse effect for timing status */
+    @keyframes gentlePulse {
+      0%, 100% { opacity: 0.8; }
+      50% { opacity: 0.3; }
+    }
+    .pulse-status {
+      animation: gentlePulse 2s infinite;
+    }
+  </style>
+</head>
+<body class="bg-gradient-animate min-h-screen flex flex-col justify-between p-4 md:p-8 text-[#0F172A]">
+
+  <!-- Header / Nav bar -->
+  <header class="w-full max-w-4xl mx-auto flex justify-between items-center mb-6">
+    <div class="flex items-center gap-2.5">
+      <div class="w-10 h-10 bg-[#2563EB] text-white rounded-xl flex items-center justify-center shadow-lg shadow-[#2563EB]/30">
+        <i class="fa-solid fa-stopwatch text-lg"></i>
+      </div>
+      <div>
+        <h1 class="font-bold text-xl tracking-tight text-[#0F172A]">Chronos</h1>
+        <p class="text-xs text-[#64748B] font-medium">Precision Timing Suite</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-4">
+      <button id="keyboardShortcutsBtn" class="p-2 text-[#64748B] hover:text-[#0F172A] transition-colors rounded-lg hover:bg-white/50" title="Keyboard Shortcuts" aria-label="Keyboard Shortcuts">
+        <i class="fa-solid fa-keyboard text-lg"></i>
+      </button>
+      <div class="hidden sm:flex items-center gap-1.5 text-xs bg-white text-[#64748B] px-3 py-1.5 rounded-full font-medium border border-[#E2E8F0] shadow-sm shadow-[#2563EB]/5">
+        <span class="w-2 h-2 rounded-full bg-[#22C55E]"></span> Online Mode
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Grid Layout -->
+  <main class="w-full max-w-4xl mx-auto flex-grow grid grid-cols-1 md:grid-cols-12 gap-6 items-start mb-8">
+    
+    <!-- Left Column: Stopwatch Display & Main Controls -->
+    <section class="md:col-span-7 flex flex-col gap-6 w-full">
+      
+      <!-- Primary Glassmorphic Stopwatch Board -->
+      <div class="glass-card rounded-3xl p-6 md:p-8 flex flex-col items-center justify-center relative overflow-hidden transition-all duration-300">
+        
+        <!-- Status Indicator Pill -->
+        <div id="statusIndicator" class="absolute top-6 left-6 flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]">
+          <span id="statusPulse" class="w-1.5 h-1.5 rounded-full bg-[#64748B]"></span>
+          <span id="statusText">READY</span>
+        </div>
+
+        <!-- Mode display (visual decoration) -->
+        <span class="absolute top-6 right-6 text-[10px] tracking-wider text-[#64748B] uppercase font-bold">1/1000th Accurate</span>
+
+        <!-- Digital Main Display -->
+        <div class="monospace-font flex flex-col items-center justify-center mt-8 mb-6 select-none" aria-live="polite">
+          <div class="flex items-baseline text-[#0F172A] font-extrabold text-5xl sm:text-6xl md:text-7xl tracking-tighter">
+            <span id="displayHours">00</span><span class="text-[#64748B] text-4xl sm:text-5xl md:text-6xl mx-0.5">:</span><span id="displayMinutes">00</span><span class="text-[#64748B] text-4xl sm:text-5xl md:text-6xl mx-0.5">:</span><span id="displaySeconds">00</span>
+          </div>
+          <!-- Centered Large Millisecond Display -->
+          <div class="mt-2 text-[#2563EB] text-2xl sm:text-3xl font-semibold bg-[#EFF6FF] px-4 py-1 rounded-full border border-[#DBEAFE] tracking-wide shadow-sm">
+            .<span id="displayMilliseconds">000</span>
+          </div>
+        </div>
+
+        <!-- Button Actions Controls Panel -->
+        <div class="grid grid-cols-3 gap-3 w-full max-w-md mt-4">
+          <!-- Reset Action Button -->
+          <button id="btnReset" disabled
+            class="ripple-btn flex flex-col items-center justify-center py-4 px-3 rounded-2xl bg-white border border-[#E2E8F0] text-[#64748B]/50 font-semibold text-sm transition-all shadow-sm hover:shadow hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:shadow-none"
+            aria-label="Reset stopwatch to zeros" title="Shortcut: R">
+            <div class="w-10 h-10 rounded-full flex items-center justify-center mb-1.5 transition-colors duration-200 bg-[#F8FAFC] text-[#64748B]/50" id="resetIconContainer">
+              <i class="fa-solid fa-arrow-rotate-left"></i>
+            </div>
+            Reset
+          </button>
+
+          <!-- Start / Pause / Resume Trigger Button (Updated to Royal Blue Accent color) -->
+          <button id="btnPrimaryAction"
+            class="ripple-btn flex flex-col items-center justify-center py-4 px-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-sm transition-all shadow-md shadow-[#2563EB]/20 hover:shadow-lg hover:shadow-[#2563EB]/30"
+            aria-label="Start stopwatch" title="Shortcut: Space">
+            <div class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center mb-1.5 text-white" id="primaryIconContainer">
+              <i class="fa-solid fa-play" id="primaryIcon"></i>
+            </div>
+            <span id="primaryText">Start</span>
+          </button>
+
+          <!-- Lap Action Button -->
+          <button id="btnLap" disabled
+            class="ripple-btn flex flex-col items-center justify-center py-4 px-3 rounded-2xl bg-white border border-[#E2E8F0] text-[#64748B]/50 font-semibold text-sm transition-all shadow-sm hover:shadow hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:shadow-none"
+            aria-label="Record lap time" title="Shortcut: L">
+            <div class="w-10 h-10 rounded-full flex items-center justify-center mb-1.5 transition-colors duration-200 bg-[#F8FAFC] text-[#64748B]/50" id="lapIconContainer">
+              <i class="fa-solid fa-flag"></i>
+            </div>
+            Lap
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Live Statistics Grid Dashboard panel -->
+      <div class="glass-card rounded-3xl p-6">
+        <h2 class="text-sm font-bold text-[#64748B] uppercase tracking-wider mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-chart-simple text-[#2563EB]"></i> Running Statistics
+        </h2>
+        <div class="grid grid-cols-2 gap-4">
+          <!-- Total Elapsed Time Stats Card -->
+          <div class="bg-white border border-[#E2E8F0] p-3.5 rounded-2xl flex flex-col justify-between shadow-sm">
+            <span class="text-xs font-semibold text-[#64748B]">Total Duration</span>
+            <span id="statTotalTime" class="monospace-font text-base sm:text-lg font-bold text-[#0F172A] mt-1">00:00:00.000</span>
+          </div>
+          <!-- Laps Completed Stats Card -->
+          <div class="bg-white border border-[#E2E8F0] p-3.5 rounded-2xl flex flex-col justify-between shadow-sm">
+            <span class="text-xs font-semibold text-[#64748B]">Total Laps</span>
+            <span id="statTotalLaps" class="text-base sm:text-lg font-bold text-[#0F172A] mt-1">0</span>
+          </div>
+          <!-- Best/Fastest Lap Card -->
+          <div class="bg-[#F0FDF4] border border-[#DCFCE7] p-3.5 rounded-2xl flex flex-col justify-between relative overflow-hidden group shadow-sm">
+            <span class="text-xs font-semibold text-[#16A34A] flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#22C55E]"></span> Fastest Lap
+            </span>
+            <span id="statFastestLap" class="monospace-font text-base sm:text-lg font-bold text-[#15803D] mt-1">--:--.--</span>
+            <div class="absolute -right-2 -bottom-2 text-[#22C55E]/10 text-4xl opacity-0 group-hover:opacity-100 transition-opacity">
+              <i class="fa-solid fa-bolt"></i>
+            </div>
+          </div>
+          <!-- Slowest Lap Card -->
+          <div class="bg-[#FEF2F2] border border-[#FEE2E2] p-3.5 rounded-2xl flex flex-col justify-between relative overflow-hidden group shadow-sm">
+            <span class="text-xs font-semibold text-[#EF4444] flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#EF4444]"></span> Slowest Lap
+            </span>
+            <span id="statSlowestLap" class="monospace-font text-base sm:text-lg font-bold text-[#B91C1C] mt-1">--:--.--</span>
+            <div class="absolute -right-2 -bottom-2 text-[#EF4444]/10 text-4xl opacity-0 group-hover:opacity-100 transition-opacity">
+              <i class="fa-solid fa-turtle"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Right Column: Lap History Board -->
+    <section class="md:col-span-5 w-full">
+      <div class="glass-card rounded-3xl p-6 flex flex-col h-[484px] relative">
+        <!-- Title & Subtitle Info -->
+        <div class="flex justify-between items-center pb-4 mb-3 border-b border-[#E2E8F0] flex-shrink-0">
+          <div>
+            <h2 class="font-bold text-[#0F172A] text-base">Laps & Split Records</h2>
+            <p class="text-xs text-[#64748B]">Live history records details</p>
+          </div>
+          <button id="btnClearLaps" disabled 
+            class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#64748B]/50 hover:text-[#EF4444] hover:bg-[#FEF2F2] hover:border-[#FEE2E2] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-[#64748B]/50 disabled:hover:border-[#E2E8F0] transition-colors"
+            title="Clear saved laps list and metrics">
+            Clear List
+          </button>
+        </div>
+
+        <!-- Empty State illustration -->
+        <div id="lapEmptyState" class="flex-grow flex flex-col items-center justify-center text-center p-6 transition-all duration-300">
+          <div class="w-16 h-16 rounded-full bg-[#F8FAFC] flex items-center justify-center text-[#64748B] mb-3 border border-[#E2E8F0]">
+            <i class="fa-solid fa-flag-checkered text-xl"></i>
+          </div>
+          <p class="text-sm font-semibold text-[#0F172A]">No laps recorded yet</p>
+          <p class="text-xs text-[#64748B] max-w-[200px] mt-1">Click the "Lap" button or press "L" during running mode to record splits.</p>
+        </div>
+
+        <!-- Scrollable Laps Record Container -->
+        <div id="lapsScrollContainer" class="hidden flex-grow overflow-y-auto custom-scrollbar pr-1 flex-col gap-2">
+          <!-- Dynamic Items inserted here -->
+        </div>
+
+        <!-- Legend Footer -->
+        <div class="mt-4 pt-3 border-t border-[#E2E8F0] flex-shrink-0 flex items-center justify-between text-[11px] text-[#64748B] font-semibold uppercase tracking-wider">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-md bg-[#F0FDF4] border border-[#DCFCE7] inline-block"></span> Fastest
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-md bg-[#FEF2F2] border border-[#FEE2E2] inline-block"></span> Slowest
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Keyboard Shortcuts Help Modal Overlay -->
+  <div id="shortcutsModal" class="fixed inset-0 z-50 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center hidden p-4 opacity-0 transition-opacity duration-300">
+    <div class="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl border border-[#E2E8F0] transform scale-95 transition-transform duration-300" id="shortcutsModalContent">
+      <div class="flex justify-between items-center mb-5 pb-3 border-b border-[#E2E8F0]">
+        <h3 class="font-bold text-[#0F172A] text-lg flex items-center gap-2">
+          <i class="fa-solid fa-keyboard text-[#2563EB]"></i> Keyboard Controls
+        </h3>
+        <button id="closeModalBtn" class="w-8 h-8 rounded-full hover:bg-[#F8FAFC] flex items-center justify-center text-[#64748B] hover:text-[#0F172A] transition-colors" aria-label="Close dialog">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="flex flex-col gap-3.5">
+        <div class="flex justify-between items-center">
+          <span class="text-sm font-medium text-[#64748B]">Start / Pause</span>
+          <kbd class="px-2.5 py-1 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md monospace-font text-xs font-bold shadow-sm text-[#0F172A]">Spacebar</kbd>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-sm font-medium text-[#64748B]">Record Lap</span>
+          <kbd class="px-2.5 py-1 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md monospace-font text-xs font-bold shadow-sm text-[#0F172A]">L</kbd>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-sm font-medium text-[#64748B]">Reset Stopwatch</span>
+          <kbd class="px-2.5 py-1 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md monospace-font text-xs font-bold shadow-sm text-[#0F172A]">R</kbd>
+        </div>
+      </div>
+      <div class="mt-6 bg-[#F8FAFC] p-3.5 rounded-2xl border border-[#E2E8F0]">
+        <p class="text-xs text-[#64748B] leading-relaxed text-center font-medium">
+          Note: Shortcuts operate seamlessly on this page without disturbing normal scrolling behaviors.
+        </p>
+      </div>
+      <button id="closeModalButtonAction" class="w-full mt-5 py-3 bg-[#0F172A] hover:bg-slate-800 text-white rounded-2xl text-sm font-bold shadow-sm transition-colors">
+        Got it!
+      </button>
+    </div>
+  </div>
+
+  <!-- Custom Banner Notification Toast (No alert() used as per rules) -->
+  <div id="toastMessage" class="fixed bottom-6 right-6 z-50 bg-[#0F172A] text-white rounded-2xl py-3 px-5 shadow-xl flex items-center gap-3 border border-white/10 translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+    <span class="w-2 h-2 rounded-full bg-[#2563EB] animate-ping"></span>
+    <span id="toastText" class="text-xs font-medium">Notification message</span>
+  </div>
+
+  <!-- Accessible Footer Credits -->
+  <footer class="w-full max-w-4xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-[#64748B] font-medium py-4 mt-6 border-t border-[#E2E8F0]">
+    <p>&copy; 2026 Chronos Precision Tools. Designed with absolute perfection.</p>
+    <div class="flex gap-4">
+      <a href="#" class="hover:text-[#0F172A] transition-colors">Privacy Policy</a>
+      <a href="#" class="hover:text-[#0F172A] transition-colors">Terms of Service</a>
+    </div>
+  </footer>
+
+  <!-- Stopwatch Application Script Logic -->
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      
+      // State Variables
+      let startTime = 0;
+      let elapsedTime = 0; // Total accumulated milliseconds
+      let timerInterval = null;
+      let isRunning = false;
+      let laps = []; // Store registered lap records
+
+      // DOM Elements
+      const displayHours = document.getElementById("displayHours");
+      const displayMinutes = document.getElementById("displayMinutes");
+      const displaySeconds = document.getElementById("displaySeconds");
+      const displayMilliseconds = document.getElementById("displayMilliseconds");
+
+      // Stats Dashboard Elements
+      const statTotalTime = document.getElementById("statTotalTime");
+      const statTotalLaps = document.getElementById("statTotalLaps");
+      const statFastestLap = document.getElementById("statFastestLap");
+      const statSlowestLap = document.getElementById("statSlowestLap");
+
+      // Control Action Buttons
+      const btnReset = document.getElementById("btnReset");
+      const btnPrimaryAction = document.getElementById("btnPrimaryAction");
+      const btnLap = document.getElementById("btnLap");
+      const btnClearLaps = document.getElementById("btnClearLaps");
+
+      // UI Status indicators
+      const statusIndicator = document.getElementById("statusIndicator");
+      const statusPulse = document.getElementById("statusPulse");
+      const statusText = document.getElementById("statusText");
+
+      // Icon Containers
+      const primaryIcon = document.getElementById("primaryIcon");
+      const primaryIconContainer = document.getElementById("primaryIconContainer");
+      const primaryText = document.getElementById("primaryText");
+      const resetIconContainer = document.getElementById("resetIconContainer");
+      const lapIconContainer = document.getElementById("lapIconContainer");
+
+      // Lap records panel list and empty state
+      const lapEmptyState = document.getElementById("lapEmptyState");
+      const lapsScrollContainer = document.getElementById("lapsScrollContainer");
+
+      // Keyboard Shortcuts Dialog
+      const keyboardShortcutsBtn = document.getElementById("keyboardShortcutsBtn");
+      const shortcutsModal = document.getElementById("shortcutsModal");
+      const shortcutsModalContent = document.getElementById("shortcutsModalContent");
+      const closeModalBtn = document.getElementById("closeModalBtn");
+      const closeModalButtonAction = document.getElementById("closeModalButtonAction");
+
+      // Toast Notification Elements
+      const toastMessage = document.getElementById("toastMessage");
+      const toastText = document.getElementById("toastText");
+
+      // Helper function to display custom toasts
+      function showToast(message) {
+        toastText.textContent = message;
+        toastMessage.classList.remove("translate-y-24", "opacity-0");
+        toastMessage.classList.add("translate-y-0", "opacity-100");
+        
+        setTimeout(() => {
+          toastMessage.classList.add("translate-y-24", "opacity-0");
+          toastMessage.classList.remove("translate-y-0", "opacity-100");
+        }, 3000);
+      }
+
+      // Format Time function to structure numbers into 00:00:00.000 format
+      function formatTime(totalMs) {
+        let ms = totalMs % 1000;
+        let totalSeconds = Math.floor(totalMs / 1000);
+        let seconds = totalSeconds % 60;
+        let totalMinutes = Math.floor(totalSeconds / 60);
+        let minutes = totalMinutes % 60;
+        let hours = Math.floor(totalMinutes / 60);
+
+        const padZero = (num, size = 2) => {
+          let s = num + "";
+          while (s.length < size) s = "0" + s;
+          return s;
+        };
+
+        return {
+          hours: padZero(hours),
+          minutes: padZero(minutes),
+          seconds: padZero(seconds),
+          ms: padZero(ms, 3)
+        };
+      }
+
+      // Format simple string representing exact millisecond durations
+      function formatTimeString(totalMs) {
+        const timeObj = formatTime(totalMs);
+        return `${timeObj.hours}:${timeObj.minutes}:${timeObj.seconds}.${timeObj.ms}`;
+      }
+
+      // Format shorter string with only min, sec, ms for list styling
+      function formatShortTime(totalMs) {
+        let ms = totalMs % 1000;
+        let totalSeconds = Math.floor(totalMs / 1000);
+        let seconds = totalSeconds % 60;
+        let minutes = Math.floor(totalSeconds / 60);
+
+        const padZero = (num, size = 2) => {
+          let s = num + "";
+          while (s.length < size) s = "0" + s;
+          return s;
+        };
+
+        return `${padZero(minutes)}:${padZero(seconds)}.${padZero(ms, 3)}`;
+      }
+
+      // UI Update Render Display
+      function updateDisplay() {
+        const timeObj = formatTime(elapsedTime);
+        displayHours.textContent = timeObj.hours;
+        displayMinutes.textContent = timeObj.minutes;
+        displaySeconds.textContent = timeObj.seconds;
+        displayMilliseconds.textContent = timeObj.ms;
+      }
+
+      // Live execution loop utilizing requestAnimationFrame for maximum precision
+      function runTimer() {
+        if (!isRunning) return;
+        const now = performance.now();
+        elapsedTime += now - startTime;
+        startTime = now;
+        updateDisplay();
+        timerInterval = requestAnimationFrame(runTimer);
+      }
+
+      // Primary Start / Pause switch control
+      function startTimer() {
+        if (isRunning) return;
+        isRunning = true;
+        startTime = performance.now();
+        timerInterval = requestAnimationFrame(runTimer);
+
+        // UI Updates state change
+        statusText.textContent = "RUNNING";
+        statusIndicator.className = "absolute top-6 left-6 flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#F0FDF4] text-[#16A34A] border border-[#DCFCE7] animate-pulse";
+        statusPulse.className = "w-1.5 h-1.5 rounded-full bg-[#22C55E] pulse-status";
+
+        // Button States modifications to Premium Amber color
+        btnPrimaryAction.className = "ripple-btn flex flex-col items-center justify-center py-4 px-3 rounded-2xl bg-[#F59E0B] hover:bg-[#D97706] text-white font-bold text-sm transition-all shadow-md shadow-[#F59E0B]/20 hover:shadow-lg hover:shadow-[#F59E0B]/30";
+        primaryIcon.className = "fa-solid fa-pause";
+        primaryText.textContent = "Pause";
+
+        // Unlock Reset Button with premium Red state
+        btnReset.disabled = false;
+        btnReset.classList.remove("text-[#64748B]/50");
+        btnReset.classList.add("text-[#EF4444]");
+        btnReset.className = "ripple-btn flex flex-col items-center justify-center py-4 px-3 rounded-2xl bg-white border border-[#E2E8F0] text-[#EF4444] font-semibold text-sm transition-all shadow-sm hover:shadow hover:bg-[#FEF2F2] disabled:opacity-40 disabled:cursor-not-allowed";
+        resetIconContainer.className = "w-10 h-10 rounded-full flex items-center justify-center mb-1.5 transition-colors duration-200 bg-[#FEF2F2] text-[#EF4444] hover:bg-[#FEE2E2]";
+
+        // Unlock Lap Button with premium Royal Blue state
+        btnLap.disabled = false;
+        btnLap.classList.remove("text-[#64748B]/50");
+        btnLap.classList.add("text-[#2563EB]");
+        btnLap.className = "ripple-btn flex flex-col items-center justify-center py-4 px-3 rounded-2xl bg-white border border-[#E2E8F0] text-[#2563EB] font-semibold text-sm transition-all shadow-sm hover:shadow hover:bg-[#EFF6FF] disabled:opacity-40 disabled:cursor-not-allowed";
+        lapIconContainer.className = "w-10 h-10 rounded-full flex items-center justify-center mb-1.5 transition-colors duration-200 bg-[#EFF6FF] text-[#2563EB] hover:bg-[#DBEAFE]";
+      }
+
+      // Return to Start state colors
+      function pauseTimer() {
+        if (!isRunning) return;
+        isRunning = false;
+        cancelAnimationFrame(timerInterval);
+
+        // UI Updates state change to Premium Amber
+        statusText.textContent = "PAUSED";
+        statusIndicator.className = "absolute top-6 left-6 flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#D97706] border border-[#FDE68A]";
+        statusPulse.className = "w-1.5 h-1.5 rounded-full bg-[#F59E0B]";
+
+        // Button States modifications back to Premium Royal Blue
+        btnPrimaryAction.className = "ripple-btn flex flex-col items-center justify-center py-4 px-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-sm transition-all shadow-md shadow-[#2563EB]/20 hover:shadow-lg hover:shadow-[#2563EB]/30";
+        primaryIcon.className = "fa-solid fa-play";
+        primaryText.textContent = "Resume";
+      }
+
+      function handlePrimaryButtonAction() {
+        if (isRunning) {
+          pauseTimer();
+        } else {
+          startTimer();
+        }
+      }
+
+      // Reset stopwatch completely to standard initialized state
+      function resetTimer() {
+        // Halt running functions
+        isRunning = false;
+        cancelAnimationFrame(timerInterval);
+        elapsedTime = 0;
+        updateDisplay();
+
+        // Restore Controls Buttons states (Start Button is Premium Royal Blue)
+        statusText.textContent = "READY";
+        statusIndicator.className = "absolute top-6 left-6 flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]";
+        statusPulse.className = "w-1.5 h-1.5 rounded-full bg-[#64748B]";
+
+        btnPrimaryAction.className = "ripple-btn flex flex-col items-center justify-center py-4 px-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-sm transition-all shadow-md shadow-[#2563EB]/20 hover:shadow-lg hover:shadow-[#2563EB]/30";
+        primaryIcon.className = "fa-solid fa-play";
+        primaryText.textContent = "Start";
+
+        // Deactivate controls inputs and restore clean light muted styles
+        btnReset.disabled = true;
+        btnReset.className = "ripple-btn flex flex-col items-center justify-center py-4 px-3 rounded-2xl bg-white border border-[#E2E8F0] text-[#64748B]/50 font-semibold text-sm transition-all shadow-sm hover:shadow hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:shadow-none";
+        resetIconContainer.className = "w-10 h-10 rounded-full flex items-center justify-center mb-1.5 transition-colors duration-200 bg-[#F8FAFC] text-[#64748B]/50";
+
+        btnLap.disabled = true;
+        btnLap.className = "ripple-btn flex flex-col items-center justify-center py-4 px-3 rounded-2xl bg-white border border-[#E2E8F0] text-[#64748B]/50 font-semibold text-sm transition-all shadow-sm hover:shadow hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:shadow-none";
+        lapIconContainer.className = "w-10 h-10 rounded-full flex items-center justify-center mb-1.5 transition-colors duration-200 bg-[#F8FAFC] text-[#64748B]/50";
+
+        // Statistics dashboard update reset
+        statTotalTime.textContent = "00:00:00.000";
+      }
+
+      // Record Lap Logic
+      function recordLap() {
+        if (!isRunning && elapsedTime === 0) {
+          showToast("Start the stopwatch to record laps!");
+          return;
+        }
+
+        const currentLapTime = elapsedTime;
+        let relativeLapDiff = currentLapTime;
+
+        if (laps.length > 0) {
+          // Calculate relative time relative to preceding lap timestamp
+          relativeLapDiff = currentLapTime - laps[laps.length - 1].absoluteTime;
+        }
+
+        const lapNumber = laps.length + 1;
+        const newLap = {
+          number: lapNumber,
+          absoluteTime: currentLapTime,
+          duration: relativeLapDiff
+        };
+
+        laps.push(newLap);
+
+        // Hide Empty State view of lists
+        lapEmptyState.classList.add("hidden");
+        lapsScrollContainer.classList.remove("hidden");
+        lapsScrollContainer.classList.add("flex");
+
+        // Force enable Clear Lists actions
+        btnClearLaps.disabled = false;
+        btnClearLaps.classList.remove("text-[#64748B]/50", "border-[#E2E8F0]");
+        btnClearLaps.classList.add("text-[#0F172A]", "border-[#CBD5E1]", "hover:text-[#EF4444]", "hover:bg-[#FEF2F2]");
+
+        // Re-calculate fast / slow lap IDs
+        recalculateMinMaxStats();
+
+        // Render Lap elements to UI panel
+        renderLaps();
+        
+        // Update stats dashboard overview summaries
+        statTotalLaps.textContent = laps.length;
+        statTotalTime.textContent = formatTimeString(elapsedTime);
+      }
+
+      // Parse and compute minimum and maximum laps indices
+      function recalculateMinMaxStats() {
+        if (laps.length === 0) return;
+
+        let minDuration = Infinity;
+        let maxDuration = -Infinity;
+        let minIndex = -1;
+        let maxIndex = -1;
+
+        laps.forEach((lap, idx) => {
+          if (lap.duration < minDuration) {
+            minDuration = lap.duration;
+            minIndex = idx;
+          }
+          if (lap.duration > maxDuration) {
+            maxDuration = lap.duration;
+            maxIndex = idx;
+          }
+        });
+
+        // Set parameters in structure data values
+        laps.forEach((lap, idx) => {
+          lap.isFastest = (idx === minIndex && laps.length > 1);
+          lap.isSlowest = (idx === maxIndex && laps.length > 1);
+        });
+
+        // Apply global stats metrics displays
+        if (laps.length > 0) {
+          statFastestLap.textContent = formatShortTime(minDuration);
+          if (laps.length > 1) {
+            statSlowestLap.textContent = formatShortTime(maxDuration);
+          } else {
+            statSlowestLap.textContent = "--:--.--";
+          }
+        }
+      }
+
+      // Render items dynamic builders using the premium custom palette
+      function renderLaps() {
+        lapsScrollContainer.innerHTML = "";
+
+        // Reverse copy list to present newly created items on top
+        const displayLaps = [...laps].reverse();
+
+        displayLaps.forEach((lap) => {
+          const item = document.createElement("div");
+          
+          // Dynamic class based on lap speed category tags matching design specifications
+          let bgClass = "bg-white hover:bg-[#F8FAFC] border-[#E2E8F0]";
+          let badgeClass = "bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0]";
+          let diffClass = "text-[#64748B]";
+
+          if (lap.isFastest) {
+            bgClass = "bg-[#F0FDF4] hover:bg-[#DCFCE7]/70 border-[#DCFCE7]";
+            badgeClass = "bg-[#22C55E] text-white border-[#16A34A]";
+            diffClass = "text-[#15803D] font-bold";
+          } else if (lap.isSlowest) {
+            bgClass = "bg-[#FEF2F2] hover:bg-[#FEE2E2]/70 border-[#FEE2E2]";
+            badgeClass = "bg-[#EF4444] text-white border-[#DC2626]";
+            diffClass = "text-[#B91C1C] font-bold";
+          }
+
+          item.className = `${bgClass} border p-3.5 rounded-2xl flex items-center justify-between transition-all duration-300 animate-slide-up shadow-sm`;
+          item.innerHTML = `
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg border flex items-center justify-center monospace-font ${badgeClass}">
+                #${lap.number}
+              </span>
+              <div class="flex flex-col">
+                <span class="text-[10px] text-[#64748B] font-bold uppercase tracking-wider">Split Time</span>
+                <span class="monospace-font text-sm font-semibold text-[#0F172A]">${formatTimeString(lap.absoluteTime)}</span>
+              </div>
+            </div>
+            <div class="text-right flex flex-col justify-center">
+              <span class="text-[10px] text-[#64748B] font-bold uppercase tracking-wider">Lap Duration</span>
+              <span class="monospace-font text-sm font-bold ${diffClass}">+${formatShortTime(lap.duration)}</span>
+            </div>
+          `;
+          lapsScrollContainer.appendChild(item);
+        });
+      }
+
+      // Clear Saved Laps History
+      function clearSavedLaps() {
+        laps = [];
+        lapsScrollContainer.innerHTML = "";
+        lapsScrollContainer.classList.add("hidden");
+        lapsScrollContainer.classList.remove("flex");
+        lapEmptyState.classList.remove("hidden");
+
+        // Disable clearing panel functionality
+        btnClearLaps.disabled = true;
+        btnClearLaps.className = "text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#64748B]/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors";
+
+        // Reset global statistics panel displays
+        statTotalLaps.textContent = "0";
+        statFastestLap.textContent = "--:--.--";
+        statSlowestLap.textContent = "--:--.--";
+        statTotalTime.textContent = isRunning ? formatTimeString(elapsedTime) : "00:00:00.000";
+
+        showToast("Laps database cleared successfully");
+      }
+
+      // Modal Helper Actions Control Box Open / Close Actions
+      function toggleShortcutsModal(open) {
+        if (open) {
+          shortcutsModal.classList.remove("hidden");
+          setTimeout(() => {
+            shortcutsModal.classList.remove("opacity-0");
+            shortcutsModalContent.classList.remove("scale-95");
+            shortcutsModalContent.classList.add("scale-100");
+          }, 10);
+        } else {
+          shortcutsModal.classList.add("opacity-0");
+          shortcutsModalContent.classList.remove("scale-100");
+          shortcutsModalContent.classList.add("scale-95");
+          setTimeout(() => {
+            shortcutsModal.classList.add("hidden");
+          }, 300);
+        }
+      }
+
+      // Event Listeners Assignments
+      btnPrimaryAction.addEventListener("click", handlePrimaryButtonAction);
+      btnReset.addEventListener("click", resetTimer);
+      btnPrimaryAction.addEventListener("click", handlePrimaryButtonAction);
+      btnReset.addEventListener("click", resetTimer);
+      btnLap.addEventListener("click", recordLap);
+      btnClearLaps.addEventListener("click", clearSavedLaps);
+
+      keyboardShortcutsBtn.addEventListener("click", () => toggleShortcutsModal(true));
+      closeModalBtn.addEventListener("click", () => toggleShortcutsModal(false));
+      closeModalButtonAction.addEventListener("click", () => toggleShortcutsModal(false));
+      
+      // Close modal on background overlay clicks
+      shortcutsModal.addEventListener("click", (e) => {
+        if (e.target === shortcutsModal) {
+          toggleShortcutsModal(false);
+        }
+      });
+
+      // Keyboard Shortcuts Listener Mapping System
+      document.addEventListener("keydown", (event) => {
+        const key = event.key.toLowerCase();
+        
+        // Block action if focused inside any interactive configuration values, input fields or buttons to prevent misfire
+        if (["input", "textarea", "button", "select"].includes(document.activeElement.tagName.toLowerCase())) {
+          return;
+        }
+
+        // Toggle space block scroll behavior logic
+        if (event.code === "Space" || event.key === " ") {
+          event.preventDefault(); // Stop window from bouncing scroll down action
+          handlePrimaryButtonAction();
+        } else if (key === "l") {
+          event.preventDefault();
+          if (!btnLap.disabled) {
+            recordLap();
+          } else {
+            showToast("Start timer to record laps!");
+          }
+        } else if (key === "r") {
+          event.preventDefault();
+          if (!btnReset.disabled) {
+            resetTimer();
+            showToast("Stopwatch values reset");
+          }
+        }
+      });
+      
+    });
+  </script>
+</body>
+</html>
